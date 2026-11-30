@@ -85,6 +85,16 @@ button {
 button:hover { background: #1558b0; }
 .btn-danger { background: #d32f2f; }
 .btn-danger:hover { background: #b71c1c; }
+button:disabled, button:disabled:hover {
+  background: #e8eaed;
+  color: #555;
+  cursor: not-allowed;
+}
+.motivo-accion {
+  display: block;
+  margin-top: 4px;
+  color: #555;
+}
 .form-group {
   margin-bottom: 18px;
 }

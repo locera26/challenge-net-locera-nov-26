@@ -30,7 +30,12 @@
           <td>
             <router-link :to="`/consultas/${consulta.id}`">Ver</router-link>
             <button class="btn-danger" style="margin-left: 8px"
-                    :disabled="cancelacionDeshabilitada(consulta)" @click="cancelar(consulta)">Cancelar</button>
+                    :disabled="cancelacionesEnCurso.has(consulta.id) || !!motivoCancelacion(consulta)"
+                    :aria-describedby="motivoCancelacion(consulta) ? 'cancelacion-' + consulta.id : undefined"
+                    @click="cancelar(consulta)">Cancelar</button>
+            <small v-if="motivoCancelacion(consulta)" :id="'cancelacion-' + consulta.id" class="motivo-accion">
+              {{ motivoCancelacion(consulta) }}
+            </small>
           </td>
         </tr>
       </tbody>
@@ -41,12 +46,18 @@
 
 <script>
 import { consultasApi } from '../services/api'
+import { ref } from 'vue'
+import { motivoBloqueo, useHoraAgenda } from '../services/accionesConsulta'
 
 export default {
   name: 'ConsultasList',
+  setup() {
+    const consultas = ref([])
+    const ahora = useHoraAgenda(() => consultas.value)
+    return { consultas, ahora }
+  },
   data() {
     return {
-      consultas: [],
       cancelacionesEnCurso: new Set()
     }
   },
@@ -62,11 +73,11 @@ export default {
     formatFecha(fecha) {
       return new Date(fecha).toLocaleString('es-AR')
     },
-    cancelacionDeshabilitada(consulta) {
-      return consulta.estado === 'Cancelado' || this.cancelacionesEnCurso.has(consulta.id)
+    motivoCancelacion(consulta) {
+      return motivoBloqueo(consulta, 'Cancelado', this.ahora)
     },
     async cancelar(consulta) {
-      if (this.cancelacionDeshabilitada(consulta)) return
+      if (this.cancelacionesEnCurso.has(consulta.id) || motivoBloqueo(consulta, 'Cancelado', Date.now())) return
       this.cancelacionesEnCurso.add(consulta.id)
       try {
         const { data } = await consultasApi.cancelar(consulta.id)

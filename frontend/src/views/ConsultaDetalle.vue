@@ -14,18 +14,27 @@
 
       <div style="margin-top: 24px">
         <div class="form-group">
-          <label>Cambiar estado</label>
-          <select v-model="nuevoEstado" :disabled="guardando">
-            <option v-for="e in estados" :key="e" :value="e">{{ e }}</option>
+          <label for="nuevo-estado">Cambiar estado</label>
+          <select id="nuevo-estado" v-model="nuevoEstado" :disabled="guardando || !hayDestinos"
+                  :aria-describedby="ayudaEstado ? 'ayuda-estado' : undefined">
+            <option v-for="e in estados" :key="e" :value="e" :disabled="!!motivos[e]">{{ e }}</option>
           </select>
+          <small v-if="ayudaEstado" id="ayuda-estado" class="motivo-accion">{{ ayudaEstado }}</small>
         </div>
-        <button @click="cambiarEstado" :disabled="guardando" style="margin-bottom: 16px">Actualizar estado</button>
+        <button @click="cambiarEstado" :disabled="guardando || !!motivos[nuevoEstado]"
+                :aria-describedby="ayudaEstado ? 'ayuda-estado' : undefined" style="margin-bottom: 16px">Actualizar estado</button>
       </div>
 
-      <div style="display: flex; gap: 10px">
-        <button @click="registrarAtencion" :disabled="guardando">Registrar atención</button>
-        <button class="btn-danger" @click="cancelar" :disabled="guardando">Cancelar consulta</button>
-        <button @click="marcarInasistencia" :disabled="guardando">Marcar inasistencia</button>
+      <div class="acciones">
+        <div v-for="accion in acciones" :key="accion.destino">
+          <button :class="{ 'btn-danger': accion.destino === 'Cancelado' }"
+                  :disabled="guardando || !!motivos[accion.destino]"
+                  :aria-describedby="!abierta ? 'ayuda-estado' : motivos[accion.destino] ? 'motivo-' + accion.destino : undefined"
+                  @click="aplicarCambio(accion.destino, accion.ejecutar)">{{ accion.texto }}</button>
+          <small v-if="abierta && motivos[accion.destino]" :id="'motivo-' + accion.destino" class="motivo-accion">
+            {{ motivos[accion.destino] }}
+          </small>
+        </div>
       </div>
     </div>
     <p v-else>Cargando...</p>
@@ -34,15 +43,49 @@
 
 <script>
 import { consultasApi } from '../services/api'
+import { ref } from 'vue'
+import { estaAbierta, motivoBloqueo, useHoraAgenda } from '../services/accionesConsulta'
 
 export default {
   name: 'ConsultaDetalle',
+  setup() {
+    const consulta = ref(null)
+    const ahora = useHoraAgenda(() => consulta.value ? [consulta.value] : [])
+    return { consulta, ahora }
+  },
   data() {
     return {
-      consulta: null,
       guardando: false,
       nuevoEstado: 'Pendiente',
-      estados: ['Pendiente', 'Confirmado', 'Cancelado', 'Atendido', 'Inasistencia']
+      estados: ['Pendiente', 'Confirmado', 'Cancelado', 'Atendido', 'Inasistencia'],
+      acciones: [
+        { destino: 'Atendido', texto: 'Registrar atención', ejecutar: consultasApi.registrarAtencion },
+        { destino: 'Cancelado', texto: 'Cancelar consulta', ejecutar: consultasApi.cancelar },
+        { destino: 'Inasistencia', texto: 'Marcar inasistencia', ejecutar: consultasApi.marcarInasistencia }
+      ]
+    }
+  },
+  computed: {
+    abierta() {
+      return this.consulta && estaAbierta(this.consulta)
+    },
+    motivos() {
+      if (!this.consulta) return {}
+      return Object.fromEntries(this.estados.map(e => [e, motivoBloqueo(this.consulta, e, this.ahora)]))
+    },
+    hayDestinos() {
+      return this.estados.some(e => !this.motivos[e])
+    },
+    ayudaEstado() {
+      if (!this.abierta) return this.motivos[this.consulta.estado]
+      if (!this.hayDestinos) return 'No hay cambios de estado disponibles en este horario.'
+      if (this.nuevoEstado === this.consulta.estado) return 'Elegí otro estado para actualizar.'
+      return this.motivos[this.nuevoEstado]
+    }
+  },
+  watch: {
+    motivos(disponibilidad) {
+      if (this.consulta && disponibilidad[this.nuevoEstado]) this.nuevoEstado = this.consulta.estado
     }
   },
   async mounted() {
@@ -59,19 +102,11 @@ export default {
       return new Date(fecha).toLocaleString('es-AR')
     },
     cambiarEstado() {
-      return this.aplicarCambio(id => consultasApi.actualizarEstado(id, { estado: this.nuevoEstado }))
+      const destino = this.nuevoEstado
+      return this.aplicarCambio(destino, id => consultasApi.actualizarEstado(id, { estado: destino }))
     },
-    registrarAtencion() {
-      return this.aplicarCambio(consultasApi.registrarAtencion)
-    },
-    cancelar() {
-      return this.aplicarCambio(consultasApi.cancelar)
-    },
-    marcarInasistencia() {
-      return this.aplicarCambio(consultasApi.marcarInasistencia)
-    },
-    async aplicarCambio(accion) {
-      if (this.guardando) return
+    async aplicarCambio(destino, accion) {
+      if (this.guardando || motivoBloqueo(this.consulta, destino, Date.now())) return
       this.guardando = true
       try {
         const { data } = await accion(this.consulta.id)
@@ -88,6 +123,14 @@ export default {
 </script>
 
 <style scoped>
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.acciones > div {
+  flex: 0 1 13rem;
+}
 .detail-row {
   display: flex;
   padding: 10px 0;
