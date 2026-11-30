@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using ConsultasPlan.Data;
 using ConsultasPlan.Models;
-using ConsultasPlan.Helpers;
 
 namespace ConsultasPlan.Controllers;
 
@@ -67,55 +66,38 @@ public class ConsultasController : ControllerBase
     }
 
     [HttpPost("{id}/cancelacion")]
-    public async Task<IActionResult> CancelarConsulta(int id)
-    {
-        var consulta = await _context.Consultas.FindAsync(id);
-        if (consulta == null) return NotFound();
-
-        if (consulta.FechaHora - DateTime.Now < TimeSpan.FromHours(23))
-            return BadRequest(new { mensaje = "No se puede cancelar con menos de 24 horas de anticipación." });
-
-        consulta.Estado = EstadoConsulta.Cancelado;
-        await _context.SaveChangesAsync();
-        return Ok(consulta);
-    }
+    public Task<IActionResult> CancelarConsulta(int id) =>
+        CambiarEstado(id, EstadoConsulta.Cancelado);
 
     [HttpPost("{id}/inasistencia")]
-    public async Task<IActionResult> MarcarInasistencia(int id)
-    {
-        var consulta = await _context.Consultas.FindAsync(id);
-        if (consulta == null) return NotFound();
-
-        if (consulta.FechaHora > DateTime.Now)
-            return BadRequest(new { mensaje = "No se puede registrar una inasistencia sobre una consulta futura." });
-
-        consulta.Estado = EstadoConsulta.Inasistencia;
-        await _context.SaveChangesAsync();
-        return Ok(consulta);
-    }
+    public Task<IActionResult> MarcarInasistencia(int id) =>
+        CambiarEstado(id, EstadoConsulta.Inasistencia);
 
     [HttpPost("{id}/atencion")]
-    public async Task<IActionResult> RegistrarAtencion(int id)
-    {
-        var consulta = await _context.Consultas.FindAsync(id);
-        if (consulta == null) return NotFound();
-
-        if (!consulta.FechaHora.IsInCurrentYear())
-            return BadRequest(new { mensaje = "Solo se pueden registrar atenciones de consultas del año en curso." });
-
-        consulta.Estado = EstadoConsulta.Atendido;
-        await _context.SaveChangesAsync();
-        return Ok(consulta);
-    }
+    public Task<IActionResult> RegistrarAtencion(int id) =>
+        CambiarEstado(id, EstadoConsulta.Atendido);
 
     [HttpPut("{id}/estado")]
-    public async Task<IActionResult> ActualizarEstado(int id, [FromBody] ActualizarEstadoRequest request)
+    public Task<IActionResult> ActualizarEstado(int id, [FromBody] ActualizarEstadoRequest request) =>
+        CambiarEstado(id, request.Estado);
+
+    private async Task<IActionResult> CambiarEstado(int id, EstadoConsulta destino)
     {
         var consulta = await _context.Consultas.FindAsync(id);
         if (consulta == null) return NotFound();
 
-        consulta.Estado = request.Estado;
-        await _context.SaveChangesAsync();
+        var error = consulta.CambiarEstado(destino, DateTime.Now);
+        if (error != null) return BadRequest(new { mensaje = error });
+
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict(new { mensaje = "La consulta cambió durante la operación. Volvé a cargar el detalle." });
+        }
+
         return Ok(consulta);
     }
 }

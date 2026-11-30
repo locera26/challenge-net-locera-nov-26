@@ -16,7 +16,8 @@ public class AppDbContext : DbContext
     {
         modelBuilder.Entity<Consulta>()
             .Property(c => c.Estado)
-            .HasConversion<string>();
+            .HasConversion<string>()
+            .IsConcurrencyToken();
 
         modelBuilder.Entity<Consulta>()
             .Property(c => c.Modalidad)
