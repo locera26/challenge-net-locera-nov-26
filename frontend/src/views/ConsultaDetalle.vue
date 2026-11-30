@@ -15,17 +15,17 @@
       <div style="margin-top: 24px">
         <div class="form-group">
           <label>Cambiar estado</label>
-          <select v-model="nuevoEstado">
+          <select v-model="nuevoEstado" :disabled="guardando">
             <option v-for="e in estados" :key="e" :value="e">{{ e }}</option>
           </select>
         </div>
-        <button @click="cambiarEstado" style="margin-bottom: 16px">Actualizar estado</button>
+        <button @click="cambiarEstado" :disabled="guardando" style="margin-bottom: 16px">Actualizar estado</button>
       </div>
 
       <div style="display: flex; gap: 10px">
-        <button @click="registrarAtencion">Registrar atención</button>
-        <button class="btn-danger" @click="cancelar">Cancelar consulta</button>
-        <button @click="marcarInasistencia">Marcar inasistencia</button>
+        <button @click="registrarAtencion" :disabled="guardando">Registrar atención</button>
+        <button class="btn-danger" @click="cancelar" :disabled="guardando">Cancelar consulta</button>
+        <button @click="marcarInasistencia" :disabled="guardando">Marcar inasistencia</button>
       </div>
     </div>
     <p v-else>Cargando...</p>
@@ -40,6 +40,7 @@ export default {
   data() {
     return {
       consulta: null,
+      guardando: false,
       nuevoEstado: 'Pendiente',
       estados: ['Pendiente', 'Confirmado', 'Cancelado', 'Atendido', 'Inasistencia']
     }
@@ -57,28 +58,30 @@ export default {
     formatFecha(fecha) {
       return new Date(fecha).toLocaleString('es-AR')
     },
-    async cambiarEstado() {
-      try {
-        const res = await consultasApi.actualizarEstado(this.consulta.id, { estado: this.nuevoEstado })
-        this.consulta = res.data
-      } catch {
-        alert('Error al procesar la solicitud')
-      }
+    cambiarEstado() {
+      return this.aplicarCambio(id => consultasApi.actualizarEstado(id, { estado: this.nuevoEstado }))
     },
-    async registrarAtencion() {
+    registrarAtencion() {
+      return this.aplicarCambio(consultasApi.registrarAtencion)
+    },
+    cancelar() {
+      return this.aplicarCambio(consultasApi.cancelar)
+    },
+    marcarInasistencia() {
+      return this.aplicarCambio(consultasApi.marcarInasistencia)
+    },
+    async aplicarCambio(accion) {
+      if (this.guardando) return
+      this.guardando = true
       try {
-        const res = await consultasApi.registrarAtencion(this.consulta.id)
-        this.consulta = res.data
+        const { data } = await accion(this.consulta.id)
+        this.consulta.estado = data.estado
+      } catch (error) {
+        alert(error.response?.data?.mensaje || 'Error al procesar la solicitud')
+      } finally {
         this.nuevoEstado = this.consulta.estado
-      } catch {
-        alert('Error al procesar la solicitud')
+        this.guardando = false
       }
-    },
-    async cancelar() {
-      await consultasApi.cancelar(this.consulta.id)
-    },
-    async marcarInasistencia() {
-      await consultasApi.marcarInasistencia(this.consulta.id)
     }
   }
 }
