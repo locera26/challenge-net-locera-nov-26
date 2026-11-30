@@ -19,7 +19,7 @@ public class AfiliadosController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> GetAll()
     {
-        var afiliados = await _context.Afiliados.ToListAsync();
+        var afiliados = await _context.Afiliados.Where(a => a.isActive).ToListAsync();
         return Ok(afiliados);
     }
 
@@ -59,11 +59,27 @@ public class AfiliadosController : ControllerBase
     [HttpDelete("{id}")]
     public async Task<IActionResult> Delete(int id)
     {
+        // La baja y el alta de consultas comprueban sus condiciones dentro de una transacción de escritura.
+        await using var transaccion = await _context.Database.BeginTransactionAsync();
         var afiliado = await _context.Afiliados.FindAsync(id);
         if (afiliado == null) return NotFound();
+        if (!afiliado.isActive) return NoContent();
 
-        _context.Afiliados.Remove(afiliado);
+        var abiertas = await _context.Consultas
+            .Where(c => c.AfiliadoId == id &&
+                (c.Estado == EstadoConsulta.Pendiente || c.Estado == EstadoConsulta.Confirmado))
+            .OrderBy(c => c.Id)
+            .Select(c => new { c.Id, c.Estado })
+            .ToListAsync();
+        if (abiertas.Count > 0)
+        {
+            var detalle = string.Join(", ", abiertas.Select(c => $"#{c.Id} ({c.Estado})"));
+            return Conflict(new { mensaje = $"Para dar de baja al afiliado, resolvé estas consultas abiertas: {detalle}." });
+        }
+
+        afiliado.isActive = false;
         await _context.SaveChangesAsync();
+        await transaccion.CommitAsync();
         return NoContent();
     }
 }

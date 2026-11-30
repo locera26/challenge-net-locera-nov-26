@@ -29,12 +29,12 @@
             <span v-else style="color: #388e3c">No</span>
           </td>
           <td>
-            <button class="btn-danger" @click="eliminar(a.id)">Eliminar</button>
+            <button class="btn-danger" @click="darDeBaja(a.id)">Dar de baja</button>
           </td>
         </tr>
       </tbody>
     </table>
-    <p v-else>No hay afiliados registrados.</p>
+    <p v-else>No hay afiliados activos.</p>
   </div>
 </template>
 
@@ -57,12 +57,12 @@ export default {
     }
   },
   methods: {
-    async eliminar(id) {
+    async darDeBaja(id) {
       try {
         await afiliadosApi.delete(id)
         this.afiliados = this.afiliados.filter(a => a.id !== id)
-      } catch {
-        alert('Error al procesar la solicitud')
+      } catch (error) {
+        alert(error.response?.data?.mensaje || 'No se pudo dar de baja al afiliado.')
       }
     }
   }

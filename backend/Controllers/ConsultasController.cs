@@ -40,9 +40,13 @@ public class ConsultasController : ControllerBase
     [HttpPost]
     public async Task<IActionResult> CrearConsulta([FromBody] Consulta consulta)
     {
+        await using var transaccion = await _context.Database.BeginTransactionAsync();
         var afiliado = await _context.Afiliados.FindAsync(consulta.AfiliadoId);
         if (afiliado == null)
             return NotFound(new { mensaje = "Afiliado no encontrado." });
+
+        if (!afiliado.isActive)
+            return Conflict(new { mensaje = "El afiliado está dado de baja y no puede agendar consultas." });
 
         if (afiliado.Bloqueado)
             return BadRequest(new { mensaje = "El afiliado se encuentra bloqueado para agendar consultas." });
@@ -62,6 +66,7 @@ public class ConsultasController : ControllerBase
         consulta.Estado = EstadoConsulta.Pendiente;
         _context.Consultas.Add(consulta);
         await _context.SaveChangesAsync();
+        await transaccion.CommitAsync();
         return CreatedAtAction(nameof(GetById), new { id = consulta.Id }, consulta);
     }
 
