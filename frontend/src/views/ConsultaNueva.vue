@@ -7,8 +7,8 @@
         <select id="afiliado" v-model="form.afiliadoId" required
                 :aria-invalid="!!errores.afiliadoId" :aria-describedby="errores.afiliadoId && 'error-afiliado'">
           <option value="">Seleccioná un afiliado</option>
-          <option v-for="a in afiliados" :key="a.id" :value="a.id">
-            {{ a.nombreCompleto }} — DNI {{ a.dni }}
+          <option v-for="a in afiliados" :key="a.id" :value="a.id" :disabled="a.bloqueado">
+            {{ a.nombreCompleto }} — DNI {{ a.dni }}{{ a.bloqueado ? ' — Bloqueado para agendar' : '' }}
           </option>
         </select>
         <small v-if="errores.afiliadoId" id="error-afiliado" class="error">{{ errores.afiliadoId }}</small>
@@ -83,7 +83,9 @@ export default {
     validarCampos() {
       const errores = {}
       const { afiliadoId, profesionalId, modalidad, fechaHora } = this.form
-      if (!this.afiliados.some(a => a.id === afiliadoId)) errores.afiliadoId = 'Seleccioná un afiliado.'
+      const afiliado = this.afiliados.find(a => a.id === afiliadoId)
+      if (!afiliado) errores.afiliadoId = 'Seleccioná un afiliado.'
+      else if (afiliado.bloqueado) errores.afiliadoId = 'El afiliado se encuentra bloqueado para agendar consultas.'
       if (!this.profesionales.some(p => p.id === profesionalId)) errores.profesionalId = 'Seleccioná un profesional.'
       if (!['Presencial', 'Virtual'].includes(modalidad)) errores.modalidad = 'Seleccioná una modalidad válida.'
       const horario = Date.parse(fechaHora)
