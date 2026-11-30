@@ -1,7 +1,7 @@
 <template>
   <div>
     <router-link class="enlace-secundario" to="/consultas">Volver a consultas</router-link>
-    <div v-if="consulta" class="card" style="margin-top: 20px; max-width: 560px">
+    <div v-if="consulta" class="card ficha-consulta">
       <h2>Consulta #{{ consulta.id }}</h2>
       <div class="detail-row"><span class="label">Afiliado</span><span>{{ consulta.afiliado?.nombreCompleto }}</span></div>
       <div class="detail-row"><span class="label">DNI</span><span>{{ consulta.afiliado?.dni }}</span></div>
@@ -12,21 +12,21 @@
       <div class="detail-row"><span class="label">Estado</span><span>{{ consulta.estado }}</span></div>
       <div class="detail-row"><span class="label">Motivo</span><span>{{ consulta.motivo }}</span></div>
 
-      <div style="margin-top: 24px">
-        <div class="form-group">
-          <label for="nuevo-estado">Cambiar estado</label>
+      <div class="form-group cambio-estado">
+        <label for="nuevo-estado">Cambiar estado</label>
+        <div class="controles-estado">
           <select id="nuevo-estado" v-model="nuevoEstado" :disabled="guardando || !hayDestinos"
                   :aria-describedby="ayudaEstado ? 'ayuda-estado' : undefined">
             <option v-for="e in estados" :key="e" :value="e" :disabled="!!motivos[e]">{{ e }}</option>
           </select>
-          <small v-if="ayudaEstado" id="ayuda-estado" class="motivo-accion">{{ ayudaEstado }}</small>
+          <button @click="cambiarEstado" :disabled="guardando || !!motivos[nuevoEstado]"
+                  :aria-describedby="ayudaEstado ? 'ayuda-estado' : undefined">Actualizar estado</button>
         </div>
-        <button @click="cambiarEstado" :disabled="guardando || !!motivos[nuevoEstado]"
-                :aria-describedby="ayudaEstado ? 'ayuda-estado' : undefined" style="margin-bottom: 16px">Actualizar estado</button>
+        <small v-if="ayudaEstado" id="ayuda-estado" class="motivo-accion">{{ ayudaEstado }}</small>
       </div>
 
       <div class="acciones">
-        <div v-for="accion in acciones" :key="accion.destino">
+        <div v-for="accion in acciones" :key="accion.destino" class="fila-accion">
           <button :class="{ 'btn-danger': accion.destino === 'Cancelado' }"
                   :disabled="guardando || !!motivos[accion.destino]"
                   :aria-describedby="!abierta ? 'ayuda-estado' : motivos[accion.destino] ? 'motivo-' + accion.destino : undefined"
@@ -60,8 +60,8 @@ export default {
       estados: ['Pendiente', 'Confirmado', 'Cancelado', 'Atendido', 'Inasistencia'],
       acciones: [
         { destino: 'Atendido', texto: 'Registrar atención', ejecutar: consultasApi.registrarAtencion },
-        { destino: 'Cancelado', texto: 'Cancelar consulta', ejecutar: consultasApi.cancelar },
-        { destino: 'Inasistencia', texto: 'Marcar inasistencia', ejecutar: consultasApi.marcarInasistencia }
+        { destino: 'Inasistencia', texto: 'Marcar inasistencia', ejecutar: consultasApi.marcarInasistencia },
+        { destino: 'Cancelado', texto: 'Cancelar consulta', ejecutar: consultasApi.cancelar }
       ]
     }
   },
@@ -123,13 +123,42 @@ export default {
 </script>
 
 <style scoped>
-.acciones {
-  display: flex;
-  flex-wrap: wrap;
+.ficha-consulta {
+  max-width: 560px;
+  margin-top: 20px;
+  container-type: inline-size;
+}
+.cambio-estado {
+  margin: 24px 0 16px;
+}
+.controles-estado {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 10px;
 }
-.acciones > div {
-  flex: 0 1 13rem;
+.acciones {
+  display: grid;
+  gap: 12px;
+  border-top: 1px solid #eee;
+  padding-top: 16px;
+}
+.fila-accion {
+  display: grid;
+  grid-template-columns: 10rem minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+.fila-accion .motivo-accion {
+  margin: 0;
+}
+@container (max-width: 25rem) {
+  .controles-estado, .fila-accion {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .detail-row .label {
+    width: 40%;
+  }
 }
 .detail-row {
   display: flex;
