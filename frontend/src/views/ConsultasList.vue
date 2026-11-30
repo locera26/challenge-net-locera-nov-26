@@ -29,7 +29,8 @@
           <td>{{ consulta.motivo }}</td>
           <td>
             <router-link :to="`/consultas/${consulta.id}`">Ver</router-link>
-            <button class="btn-danger" style="margin-left: 8px" @click="cancelar(consulta.id)">Cancelar</button>
+            <button class="btn-danger" style="margin-left: 8px"
+                    :disabled="cancelacionDeshabilitada(consulta)" @click="cancelar(consulta)">Cancelar</button>
           </td>
         </tr>
       </tbody>
@@ -45,7 +46,8 @@ export default {
   name: 'ConsultasList',
   data() {
     return {
-      consultas: []
+      consultas: [],
+      cancelacionesEnCurso: new Set()
     }
   },
   async mounted() {
@@ -60,8 +62,20 @@ export default {
     formatFecha(fecha) {
       return new Date(fecha).toLocaleString('es-AR')
     },
-    async cancelar(id) {
-      await consultasApi.cancelar(id)
+    cancelacionDeshabilitada(consulta) {
+      return consulta.estado === 'Cancelado' || this.cancelacionesEnCurso.has(consulta.id)
+    },
+    async cancelar(consulta) {
+      if (this.cancelacionDeshabilitada(consulta)) return
+      this.cancelacionesEnCurso.add(consulta.id)
+      try {
+        const { data } = await consultasApi.cancelar(consulta.id)
+        consulta.estado = data.estado
+      } catch (error) {
+        alert(error.response?.data?.mensaje || 'No se pudo confirmar la cancelación. Revisá el estado de la consulta.')
+      } finally {
+        this.cancelacionesEnCurso.delete(consulta.id)
+      }
     }
   }
 }
