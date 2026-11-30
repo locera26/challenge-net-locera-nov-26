@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using ConsultasPlan.Data;
 using ConsultasPlan.Models;
+using ConsultasPlan.Services;
 
 namespace ConsultasPlan.Controllers;
 
@@ -10,10 +11,12 @@ namespace ConsultasPlan.Controllers;
 public class ConsultasController : ControllerBase
 {
     private readonly AppDbContext _context;
+    private readonly ICupoNutricionService _cupoNutricion;
 
-    public ConsultasController(AppDbContext context)
+    public ConsultasController(AppDbContext context, ICupoNutricionService cupoNutricion)
     {
         _context = context;
+        _cupoNutricion = cupoNutricion;
     }
 
     [HttpGet]
@@ -51,9 +54,16 @@ public class ConsultasController : ControllerBase
         if (afiliado.Bloqueado)
             return BadRequest(new { mensaje = "El afiliado se encuentra bloqueado para agendar consultas." });
 
-        var profesionalExiste = await _context.Profesionales.AnyAsync(p => p.Id == consulta.ProfesionalId);
-        if (!profesionalExiste)
+        var especialidad = await _context.Profesionales
+            .Where(p => p.Id == consulta.ProfesionalId)
+            .Select(p => p.Especialidad)
+            .SingleOrDefaultAsync();
+        if (especialidad == null)
             return NotFound(new { mensaje = "Profesional no encontrado." });
+
+        // Vue envía la hora local de agenda. Una fecha con sufijo Z expresa un instante UTC.
+        if (consulta.FechaHora.Kind == DateTimeKind.Utc)
+            consulta.FechaHora = consulta.FechaHora.ToLocalTime();
 
         var consultaConflicto = await _context.Consultas.AnyAsync(c =>
             c.ProfesionalId == consulta.ProfesionalId &&
@@ -61,6 +71,10 @@ public class ConsultasController : ControllerBase
             c.Estado != EstadoConsulta.Cancelado);
         if (consultaConflicto)
             return BadRequest(new { mensaje = "El profesional ya tiene una consulta en ese horario." });
+
+        var rechazo = await _cupoNutricion.ValidarReservaAsync(consulta, especialidad);
+        if (rechazo != null)
+            return Conflict(new { mensaje = rechazo });
 
         consulta.FechaCreacion = DateTime.UtcNow;
         consulta.Estado = EstadoConsulta.Pendiente;
