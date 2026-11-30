@@ -1,6 +1,6 @@
 <template>
   <div>
-    <router-link to="/consultas" style="font-size:14px; color:#1a73e8">← Volver a consultas</router-link>
+    <router-link class="enlace-secundario" to="/consultas">Volver a consultas</router-link>
     <div v-if="consulta" class="card" style="margin-top: 20px; max-width: 560px">
       <h2>Consulta #{{ consulta.id }}</h2>
       <div class="detail-row"><span class="label">Afiliado</span><span>{{ consulta.afiliado?.nombreCompleto }}</span></div>

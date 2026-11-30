@@ -83,6 +83,23 @@ button {
   color: #fff;
 }
 button:hover { background: #1558b0; }
+.enlace-secundario {
+  display: inline-block;
+  padding: 6px 14px;
+  border-radius: 4px;
+  background: #b8b8b8;
+  color: #202124;
+  font-size: 13px;
+  text-decoration: none;
+}
+.enlace-secundario:hover {
+  background: #1558b0;
+  color: #fff;
+}
+.enlace-secundario:focus-visible {
+  outline: 3px solid #1558b0;
+  outline-offset: 2px;
+}
 .btn-danger { background: #d32f2f; }
 .btn-danger:hover { background: #b71c1c; }
 button:disabled, button:disabled:hover {

@@ -28,11 +28,14 @@
           </td>
           <td>{{ consulta.motivo }}</td>
           <td>
-            <router-link :to="`/consultas/${consulta.id}`">Ver</router-link>
-            <button class="btn-danger" style="margin-left: 8px"
-                    :disabled="cancelacionesEnCurso.has(consulta.id) || !!motivoCancelacion(consulta)"
-                    :aria-describedby="motivoCancelacion(consulta) ? 'cancelacion-' + consulta.id : undefined"
-                    @click="cancelar(consulta)">Cancelar</button>
+            <div class="acciones-fila">
+              <router-link class="enlace-secundario" :to="`/consultas/${consulta.id}`"
+                           :aria-label="`Ver consulta ${consulta.id}`">Ver</router-link>
+              <button class="btn-danger"
+                      :disabled="cancelacionesEnCurso.has(consulta.id) || !!motivoCancelacion(consulta)"
+                      :aria-describedby="motivoCancelacion(consulta) ? 'cancelacion-' + consulta.id : undefined"
+                      @click="cancelar(consulta)">Cancelar</button>
+            </div>
             <small v-if="motivoCancelacion(consulta)" :id="'cancelacion-' + consulta.id" class="motivo-accion">
               {{ motivoCancelacion(consulta) }}
             </small>
@@ -93,6 +96,15 @@ export default {
 </script>
 
 <style scoped>
+.acciones-fila {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: max-content;
+}
+.acciones-fila > * {
+  line-height: 1.3;
+}
 .badge {
   padding: 3px 10px;
   border-radius: 12px;

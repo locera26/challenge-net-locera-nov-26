@@ -44,7 +44,10 @@
         <input id="motivo" type="text" v-model="form.motivo" placeholder="Motivo de la consulta" />
       </div>
       <p v-if="mensajeError" class="error" role="alert">{{ mensajeError }}</p>
-      <button type="submit" :disabled="enviando">{{ enviando ? 'Guardando…' : 'Confirmar consulta' }}</button>
+      <div class="acciones-formulario">
+        <button type="submit" :disabled="enviando">{{ enviando ? 'Guardando…' : 'Confirmar consulta' }}</button>
+        <router-link class="enlace-secundario" to="/consultas">Volver a consultas</router-link>
+      </div>
     </form>
   </div>
 </template>
@@ -131,6 +134,12 @@ export default {
 </script>
 
 <style scoped>
+.acciones-formulario {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
 .error {
   display: block;
   margin: 4px 0 8px;
